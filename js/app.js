@@ -40,8 +40,21 @@ const A = {
 // Phones only allow sound that starts inside the tap itself, so this runs synchronously on every touch, click or key,
 // before anything waits: it creates and resumes the audio context and asks iOS to treat
 // this as media playback (so the ring/silent switch doesn't mute it).
-function unlockAudio() {
+// iPhones mute web audio when the ring/silent switch is on silent. A silent, looping audio element started from a
+// tap moves the page into "media playback" mode, so the sound engine is heard even with the switch on silent.
+let keepAlive = null;
+function silentLoop() {
+  if (keepAlive) return keepAlive;
+  const sr = 8000, n = sr, b = new ArrayBuffer(44 + n * 2), v = new DataView(b), w = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+  keepAlive = new Audio(URL.createObjectURL(new Blob([b], { type: 'audio/wav' })));
+  keepAlive.loop = true; keepAlive.playsInline = true; keepAlive.setAttribute('playsinline', ''); keepAlive.volume = 0.01;
+  return keepAlive;
+}
+function unlockAudio(e) {
   try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
+  if (!e || e.type !== 'pointerdown') { try { const k = silentLoop(); if (k.paused) k.play().catch(() => {}); } catch {} }
   if (!A.ctx) {
     try { A.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'playback' }); }
     catch { A.ctx = new (window.AudioContext || window.webkitAudioContext)(); }
