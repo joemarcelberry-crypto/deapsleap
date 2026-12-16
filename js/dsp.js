@@ -502,7 +502,7 @@ class Room {
     // under the guitar: the ocean (rendered per block) and a little of the soft rain, both kept low
     const z = this.one; z[0] = z[1] = 0;
     this.rain(0, z, z.subarray(1));
-    const rl = z[0] * 0.3, rr = z[1] * 0.3;
+    const rl = z[0] * 0.12, rr = z[1] * 0.12;
     l[i] += gl + rl + this.verb.run(gl + gr, 0) * 0.45;
     r[i] += gr + rr + this.verb.run(gl + gr, 1) * 0.45;
   }
