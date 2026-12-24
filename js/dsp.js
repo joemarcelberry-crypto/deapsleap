@@ -408,7 +408,7 @@ class Grains {   // short Hann-shaped bursts of band-passed noise: the texture o
   }
 }
 class Nylon {   // soft nylon-string pluck: eight harmonics, each fading on its own, plucked near the bridge-free middle
-  constructor(sr) { this.sr = sr; this.f = 0; this.ph = new Float64Array(8); this.a = new Float64Array(8); this.d = new Float64Array(8); this.att = 1; this.pan = 0.5; this.on = false; }
+  constructor(sr) { this.sr = sr; this.f = 0; this.ph = new Float64Array(8); this.a = new Float64Array(8); this.d = new Float64Array(8); this.att = 1; this.pan = 0.5; this.on = false; this.attK = 0.06; }
   pluck(f, vel) {
     this.f = f; this.on = true; this.att = 0;
     const T = 3.2 * Math.min(1.6, Math.max(0.6, 160 / f));
@@ -420,7 +420,7 @@ class Nylon {   // soft nylon-string pluck: eight harmonics, each fading on its 
   }
   tick() {
     if (!this.on) return 0;
-    this.att += (1 - this.att) * 0.06;
+    this.att += (1 - this.att) * this.attK;
     let s = 0, alive = false;
     for (let k = 0; k < 8; k++) {
       if (this.a[k] < 3e-5) continue; alive = true;
@@ -438,7 +438,7 @@ const GUITAR = [   // D major, two bars each: Dmaj9  Gmaj9  Bm11  Gmaj9  Dmaj9  
 ];
 const PATTERN = ['B', 1, 2, 3, 'B', 2, 4, 1];
 
-const PADG = 1.55;
+const PADG = 1.55, STARG = 2.0, STARWET = 1.3;
 class Room {
   constructor(sr) {
     this.sr = sr; this.dt = 1 / sr; this.t = 0;
@@ -456,9 +456,9 @@ class Room {
     // between deep and airy: A2 E3 A3 B3 E4
     this.pad = [[110, 0.26], [164.81, 0.42], [220, 0.4], [246.94, 0.28], [329.63, 0.2]].map(([f, a], i) =>
       ({ f, a, ph: [Math.random(), Math.random()], br: Math.random() * 6, pan: [0.5, 0.35, 0.65, 0.3, 0.7][i] }));
-    this.padLP = [0, 0, 0, 0]; this.padHP = [0, 0]; this.padAge = 0; this.starLP = [0, 0, 0, 0]; this.starK = 1 - Math.exp(-TWO_PI * 280 / sr); this.starVerb = new Verb(sr, 0.95, 0.55);
+    this.padLP = [0, 0, 0, 0]; this.padHP = [0, 0]; this.padAge = 0; this.starLP = new Float64Array(8); this.starK = 1 - Math.exp(-TWO_PI * 150 / sr); this.starVerb = new Verb(sr, 0.975, 0.65);
     // shooting stars: a faint run of soft high plucks every 30–90 s
-    this.stars = Array.from({ length: 6 }, () => new Nylon(sr)); this.starIdx = 0; this.starQ = []; this.starNext = 8 + Math.random() * 8;
+    this.stars = Array.from({ length: 6 }, () => { const n = new Nylon(sr); n.attK = 0.0012; return n; }); this.starIdx = 0; this.starQ = []; this.starNext = 8 + Math.random() * 8;
     // Spa: guitar + river
     this.strings = Array.from({ length: 7 }, () => new Nylon(sr)); this.sNext = 1; this.sIdx = 0; this.step = 0; this.chord = 0; this.gtLP = [0, 0];
     // rain
@@ -493,7 +493,7 @@ class Room {
     let yl = (P[2] - H[0]) * PADG * sw, yr = (P[3] - H[1]) * PADG * sw;
     // shooting star: 3–5 soft plucks falling through the key, drifting across the stereo field
     if (t >= this.starNext) {
-      const notes = [1318.51, 987.77, 880, 659.25, 493.88], count = 3 + Math.floor(Math.random() * 3), off = Math.floor(Math.random() * (6 - count));
+      const notes = [329.63, 246.94, 220, 164.81, 123.47], count = 3 + Math.floor(Math.random() * 3), off = Math.floor(Math.random() * (6 - count));
       const dir = Math.random() < 0.5 ? 1 : -1, gap = 0.13 + Math.random() * 0.08;
       for (let q = 0; q < count; q++) this.starQ.push({ at: t + q * gap, f: notes[off + q], pan: 0.5 + dir * (q / (count - 1) - 0.5) * 0.8, vel: 0.05 + Math.random() * 0.03 });
       this.starNext = t + 30 + Math.random() * 60;
@@ -503,14 +503,15 @@ class Room {
     }
     let sl = 0, sr = 0;
     for (const s of this.stars) if (s.on) { const y = s.tick(); sl += y * (1 - s.pan); sr += y * s.pan; }
-    // muffle the plucks: two low-pass stages around 280 Hz
+    // bury the plucks: four low-pass stages around 150 Hz, so only a soft, round "boop" is left
     const S = this.starLP, ks = this.starK;
-    S[0] += (sl - S[0]) * ks; S[2] += (S[0] - S[2]) * ks; S[1] += (sr - S[1]) * ks; S[3] += (S[1] - S[3]) * ks;
-    sl = S[2] * 2.4; sr = S[3] * 2.4;
+    S[0] += (sl - S[0]) * ks; S[2] += (S[0] - S[2]) * ks; S[4] += (S[2] - S[4]) * ks; S[6] += (S[4] - S[6]) * ks;
+    S[1] += (sr - S[1]) * ks; S[3] += (S[1] - S[3]) * ks; S[5] += (S[3] - S[5]) * ks; S[7] += (S[5] - S[7]) * ks;
+    sl = S[6] * STARG; sr = S[7] * STARG;
     // the plucks live almost entirely in their own huge, dark reverb: far away
     const wetIn = yl + yr, far = sl + sr;
-    l[i] += yl + sl * 0.12 + this.verb.run(wetIn, 0) * 0.55 + this.starVerb.run(far, 0) * 1.2;
-    r[i] += yr + sr * 0.12 + this.verb.run(wetIn, 1) * 0.55 + this.starVerb.run(far, 1) * 1.2;
+    l[i] += yl + sl * 0.05 + this.verb.run(wetIn, 0) * 0.55 + this.starVerb.run(far, 0) * STARWET;
+    r[i] += yr + sr * 0.05 + this.verb.run(wetIn, 1) * 0.55 + this.starVerb.run(far, 1) * STARWET;
   }
 
   spa(i, l, r) {
