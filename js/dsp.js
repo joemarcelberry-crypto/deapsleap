@@ -438,7 +438,7 @@ const GUITAR = [   // D major, two bars each: Dmaj9  Gmaj9  Bm11  Gmaj9  Dmaj9  
 ];
 const PATTERN = ['B', 1, 2, 3, 'B', 2, 4, 1];
 
-const PADG = 1.55, STARG = 2.0, STARWET = 1.3;
+const PADG = 1.55, STARG = 4.2, STARWET = 1.3;
 class Room {
   constructor(sr) {
     this.sr = sr; this.dt = 1 / sr; this.t = 0;
@@ -456,7 +456,7 @@ class Room {
     // between deep and airy: A2 E3 A3 B3 E4
     this.pad = [[110, 0.26], [164.81, 0.42], [220, 0.4], [246.94, 0.28], [329.63, 0.2]].map(([f, a], i) =>
       ({ f, a, ph: [Math.random(), Math.random()], br: Math.random() * 6, pan: [0.5, 0.35, 0.65, 0.3, 0.7][i] }));
-    this.padLP = [0, 0, 0, 0]; this.padHP = [0, 0]; this.padAge = 0; this.starLP = new Float64Array(8); this.starK = 1 - Math.exp(-TWO_PI * 150 / sr); this.starVerb = new Verb(sr, 0.975, 0.65);
+    this.padLP = [0, 0, 0, 0]; this.padHP = [0, 0]; this.padAge = 0; this.starLP = new Float64Array(8); this.starK = 1 - Math.exp(-TWO_PI * 300 / sr); this.starVerb = new Verb(sr, 0.975, 0.65);
     // shooting stars: a faint run of soft high plucks every 30–90 s
     this.stars = Array.from({ length: 6 }, () => { const n = new Nylon(sr); n.attK = 0.0012; return n; }); this.starIdx = 0; this.starQ = []; this.starNext = 8 + Math.random() * 8;
     // Spa: guitar + river
@@ -493,7 +493,7 @@ class Room {
     let yl = (P[2] - H[0]) * PADG * sw, yr = (P[3] - H[1]) * PADG * sw;
     // shooting star: 3–5 soft plucks falling through the key, drifting across the stereo field
     if (t >= this.starNext) {
-      const notes = [329.63, 246.94, 220, 164.81, 123.47], count = 3 + Math.floor(Math.random() * 3), off = Math.floor(Math.random() * (6 - count));
+      const notes = [659.25, 493.88, 440, 329.63, 246.94], count = 3 + Math.floor(Math.random() * 3), off = Math.floor(Math.random() * (6 - count));
       const dir = Math.random() < 0.5 ? 1 : -1, gap = 0.13 + Math.random() * 0.08;
       for (let q = 0; q < count; q++) this.starQ.push({ at: t + q * gap, f: notes[off + q], pan: 0.5 + dir * (q / (count - 1) - 0.5) * 0.8, vel: 0.05 + Math.random() * 0.03 });
       this.starNext = t + 30 + Math.random() * 60;
@@ -503,7 +503,7 @@ class Room {
     }
     let sl = 0, sr = 0;
     for (const s of this.stars) if (s.on) { const y = s.tick(); sl += y * (1 - s.pan); sr += y * s.pan; }
-    // bury the plucks: four low-pass stages around 150 Hz, so only a soft, round "boop" is left
+    // bury the plucks: four low-pass stages around 300 Hz (an octave above the old setting, to follow the notes), so only a soft, round "boop" is left
     const S = this.starLP, ks = this.starK;
     S[0] += (sl - S[0]) * ks; S[2] += (S[0] - S[2]) * ks; S[4] += (S[2] - S[4]) * ks; S[6] += (S[4] - S[6]) * ks;
     S[1] += (sr - S[1]) * ks; S[3] += (S[1] - S[3]) * ks; S[5] += (S[3] - S[5]) * ks; S[7] += (S[5] - S[7]) * ks;
