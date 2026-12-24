@@ -452,9 +452,12 @@ class Room {
     this.at = new Atmos(sr); this.verb = new Verb(sr);
     // Sleep: thin pad, A sus2, barely moving
     // deep: A1, E2, A2, B2, E3
-    this.pad = [[55, 0.55], [82.41, 0.5], [110, 0.42], [123.47, 0.2], [164.81, 0.2]].map(([f, a], i) =>
-      ({ f, a, ph: [Math.random(), Math.random()], br: Math.random() * 6, pan: [0.5, 0.4, 0.6, 0.35, 0.65][i] }));
-    this.padLP = [0, 0, 0, 0];
+    // atmospheric: mid and high, very little bass (A3 E4 A4 B4 E5)
+    this.pad = [[220, 0.22], [329.63, 0.42], [440, 0.4], [493.88, 0.28], [659.25, 0.18]].map(([f, a], i) =>
+      ({ f, a, ph: [Math.random(), Math.random()], br: Math.random() * 6, pan: [0.5, 0.35, 0.65, 0.3, 0.7][i] }));
+    this.padLP = [0, 0, 0, 0]; this.padHP = [0, 0];
+    // shooting stars: a faint run of soft high plucks every 30–90 s
+    this.stars = Array.from({ length: 6 }, () => new Nylon(sr)); this.starIdx = 0; this.starQ = []; this.starNext = 20 + Math.random() * 25;
     // Spa: guitar + river
     this.strings = Array.from({ length: 7 }, () => new Nylon(sr)); this.sNext = 1; this.sIdx = 0; this.step = 0; this.chord = 0; this.gtLP = [0, 0];
     // rain
@@ -472,18 +475,35 @@ class Room {
     this.cnt = 0;
   }
   sleep(i, l, r) {
+    const t = this.t;
     let L = 0, R = 0;
     for (const v of this.pad) {
-      const amp = v.a * (0.9 + 0.1 * Math.sin(TWO_PI * 0.017 * this.t + v.br));
-      for (let d = 0; d < 2; d++) { v.ph[d] += v.f * (d ? 1.0011 : 0.9989) * this.dt; if (v.ph[d] >= 1) v.ph[d] -= 1; }
+      const amp = v.a * (0.88 + 0.12 * Math.sin(TWO_PI * 0.017 * t + v.br));
+      for (let d = 0; d < 2; d++) { v.ph[d] += v.f * (d ? 1.0013 : 0.9987) * this.dt; if (v.ph[d] >= 1) v.ph[d] -= 1; }
       const s = (thin(v.ph[0]) + thin(v.ph[1])) * 0.5 * amp;
       L += s * (1 - v.pan); R += s * v.pan;
     }
-    const k = 1 - Math.exp(-TWO_PI * (280 + 30 * Math.sin(TWO_PI * 0.011 * this.t)) / this.sr), P = this.padLP;
+    // soft top (about 1.6 kHz, slowly breathing) and the low end trimmed away below ~170 Hz
+    const k = 1 - Math.exp(-TWO_PI * (1600 + 250 * Math.sin(TWO_PI * 0.011 * t)) / this.sr), P = this.padLP, H = this.padHP;
     P[0] += (L - P[0]) * k; P[1] += (R - P[1]) * k; P[2] += (P[0] - P[2]) * k; P[3] += (P[1] - P[3]) * k;
-    const yl = P[2] * 0.6, yr = P[3] * 0.6;
-    l[i] += yl + this.verb.run(yl + yr, 0) * 0.5; r[i] += yr + this.verb.run(yl + yr, 1) * 0.5;
+    const kh = 0.022; H[0] += (P[2] - H[0]) * kh; H[1] += (P[3] - H[1]) * kh;
+    let yl = (P[2] - H[0]) * 0.75, yr = (P[3] - H[1]) * 0.75;
+    // shooting star: 3–5 soft plucks falling through the key, drifting across the stereo field
+    if (t >= this.starNext) {
+      const notes = [1318.51, 987.77, 880, 659.25, 493.88], count = 3 + Math.floor(Math.random() * 3), off = Math.floor(Math.random() * (6 - count));
+      const dir = Math.random() < 0.5 ? 1 : -1, gap = 0.13 + Math.random() * 0.08;
+      for (let q = 0; q < count; q++) this.starQ.push({ at: t + q * gap, f: notes[off + q], pan: 0.5 + dir * (q / (count - 1) - 0.5) * 0.8, vel: 0.05 + Math.random() * 0.03 });
+      this.starNext = t + 30 + Math.random() * 60;
+    }
+    while (this.starQ.length && this.starQ[0].at <= t) {
+      const e = this.starQ.shift(), s = this.stars[this.starIdx++ % this.stars.length]; s.pluck(e.f, e.vel); s.pan = e.pan;
+    }
+    let sl = 0, sr = 0;
+    for (const s of this.stars) if (s.on) { const y = s.tick(); sl += y * (1 - s.pan); sr += y * s.pan; }
+    const wetIn = yl + yr + (sl + sr) * 1.4;
+    l[i] += yl + sl * 0.5 + this.verb.run(wetIn, 0) * 0.55; r[i] += yr + sr * 0.5 + this.verb.run(wetIn, 1) * 0.55;
   }
+
   spa(i, l, r) {
     const t = this.t;
     if (t >= this.sNext) {
