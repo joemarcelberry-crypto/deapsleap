@@ -1,5 +1,5 @@
-import { Meter, drawScene, runScene, ROOM_SCENE } from './scenes.js?v=20261224e';
-const BUILD = '20261224e';
+import { Meter, drawScene, runScene, ROOM_SCENE } from './scenes.js?v=20261224f';
+const BUILD = '20261224f';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
