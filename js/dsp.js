@@ -456,7 +456,7 @@ class Room {
     // between deep and airy: A2 E3 A3 B3 E4
     this.pad = [[110, 0.26], [164.81, 0.42], [220, 0.4], [246.94, 0.28], [329.63, 0.2]].map(([f, a], i) =>
       ({ f, a, ph: [Math.random(), Math.random()], br: Math.random() * 6, pan: [0.5, 0.35, 0.65, 0.3, 0.7][i] }));
-    this.padLP = [0, 0, 0, 0]; this.padHP = [0, 0]; this.padAge = 0; this.starLP = [0, 0, 0, 0]; this.starK = 1 - Math.exp(-TWO_PI * 700 / sr);
+    this.padLP = [0, 0, 0, 0]; this.padHP = [0, 0]; this.padAge = 0; this.starLP = [0, 0, 0, 0]; this.starK = 1 - Math.exp(-TWO_PI * 280 / sr); this.starVerb = new Verb(sr, 0.95, 0.55);
     // shooting stars: a faint run of soft high plucks every 30–90 s
     this.stars = Array.from({ length: 6 }, () => new Nylon(sr)); this.starIdx = 0; this.starQ = []; this.starNext = 8 + Math.random() * 8;
     // Spa: guitar + river
@@ -503,12 +503,14 @@ class Room {
     }
     let sl = 0, sr = 0;
     for (const s of this.stars) if (s.on) { const y = s.tick(); sl += y * (1 - s.pan); sr += y * s.pan; }
-    // muffle the plucks: two low-pass stages around 700 Hz
+    // muffle the plucks: two low-pass stages around 280 Hz
     const S = this.starLP, ks = this.starK;
     S[0] += (sl - S[0]) * ks; S[2] += (S[0] - S[2]) * ks; S[1] += (sr - S[1]) * ks; S[3] += (S[1] - S[3]) * ks;
-    sl = S[2] * 1.6; sr = S[3] * 1.6;
-    const wetIn = yl + yr + (sl + sr) * 1.4;
-    l[i] += yl + sl * 0.5 + this.verb.run(wetIn, 0) * 0.55; r[i] += yr + sr * 0.5 + this.verb.run(wetIn, 1) * 0.55;
+    sl = S[2] * 2.4; sr = S[3] * 2.4;
+    // the plucks live almost entirely in their own huge, dark reverb: far away
+    const wetIn = yl + yr, far = sl + sr;
+    l[i] += yl + sl * 0.12 + this.verb.run(wetIn, 0) * 0.55 + this.starVerb.run(far, 0) * 1.2;
+    r[i] += yr + sr * 0.12 + this.verb.run(wetIn, 1) * 0.55 + this.starVerb.run(far, 1) * 1.2;
   }
 
   spa(i, l, r) {
