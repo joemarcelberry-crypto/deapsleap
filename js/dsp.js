@@ -438,7 +438,7 @@ const GUITAR = [   // D major, two bars each: Dmaj9  Gmaj9  Bm11  Gmaj9  Dmaj9  
 ];
 const PATTERN = ['B', 1, 2, 3, 'B', 2, 4, 1];
 
-const PADG = 1.2;
+const PADG = 1.55;
 class Room {
   constructor(sr) {
     this.sr = sr; this.dt = 1 / sr; this.t = 0;
@@ -456,7 +456,7 @@ class Room {
     // between deep and airy: A2 E3 A3 B3 E4
     this.pad = [[110, 0.26], [164.81, 0.42], [220, 0.4], [246.94, 0.28], [329.63, 0.2]].map(([f, a], i) =>
       ({ f, a, ph: [Math.random(), Math.random()], br: Math.random() * 6, pan: [0.5, 0.35, 0.65, 0.3, 0.7][i] }));
-    this.padLP = [0, 0, 0, 0]; this.padHP = [0, 0]; this.padAge = 0;
+    this.padLP = [0, 0, 0, 0]; this.padHP = [0, 0]; this.padAge = 0; this.starLP = [0, 0, 0, 0]; this.starK = 1 - Math.exp(-TWO_PI * 700 / sr);
     // shooting stars: a faint run of soft high plucks every 30–90 s
     this.stars = Array.from({ length: 6 }, () => new Nylon(sr)); this.starIdx = 0; this.starQ = []; this.starNext = 8 + Math.random() * 8;
     // Spa: guitar + river
@@ -484,8 +484,8 @@ class Room {
       const s = (thin(v.ph[0]) + thin(v.ph[1])) * 0.5 * amp;
       L += s * (1 - v.pan); R += s * v.pan;
     }
-    // heavily filtered top (about 250 Hz, slowly breathing) and the lowest rumble trimmed below ~90 Hz
-    const k = 1 - Math.exp(-TWO_PI * (250 + 25 * Math.sin(TWO_PI * 0.011 * t)) / this.sr), P = this.padLP, H = this.padHP;
+    // heavily filtered top (about 175 Hz, slowly breathing) and the lowest rumble trimmed below ~90 Hz
+    const k = 1 - Math.exp(-TWO_PI * (175 + 18 * Math.sin(TWO_PI * 0.011 * t)) / this.sr), P = this.padLP, H = this.padHP;
     P[0] += (L - P[0]) * k; P[1] += (R - P[1]) * k; P[2] += (P[0] - P[2]) * k; P[3] += (P[1] - P[3]) * k;
     const kh = 0.0118; H[0] += (P[2] - H[0]) * kh; H[1] += (P[3] - H[1]) * kh;
     // slow swell in: about 9 seconds on a smooth curve
@@ -503,6 +503,10 @@ class Room {
     }
     let sl = 0, sr = 0;
     for (const s of this.stars) if (s.on) { const y = s.tick(); sl += y * (1 - s.pan); sr += y * s.pan; }
+    // muffle the plucks: two low-pass stages around 700 Hz
+    const S = this.starLP, ks = this.starK;
+    S[0] += (sl - S[0]) * ks; S[2] += (S[0] - S[2]) * ks; S[1] += (sr - S[1]) * ks; S[3] += (S[1] - S[3]) * ks;
+    sl = S[2] * 1.6; sr = S[3] * 1.6;
     const wetIn = yl + yr + (sl + sr) * 1.4;
     l[i] += yl + sl * 0.5 + this.verb.run(wetIn, 0) * 0.55; r[i] += yr + sr * 0.5 + this.verb.run(wetIn, 1) * 0.55;
   }
