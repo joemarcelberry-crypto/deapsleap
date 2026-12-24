@@ -467,7 +467,8 @@ class Room {
     // Sound bath: sustaining bowls
     this.sb = []; this.sbNext = 0;
     // Wind
-    this.wf = [new SVF(), new SVF()]; this.wh = [new SVF(), new SVF()]; this.gust = [0.4, 0.4]; this.gT = [0.5, 0.5]; this.gNext = [0, 0]; this.wBr = [0, 0];
+    this.wf = [new SVF(), new SVF()]; this.wh = [new SVF(), new SVF()]; this.gust = [0.4, 0.4]; this.gT = [0.5, 0.5]; this.gNext = [0, 0]; this.wBr = [0, 0]; this.wLP = [0, 0, 0, 0]; this.wK = 1 - Math.exp(-TWO_PI * 650 / sr);
+    this.oLP = [0, 0, 0, 0]; this.oK = 1 - Math.exp(-TWO_PI * 1300 / sr);
     this.cnt = 0;
   }
   sleep(i, l, r) {
@@ -562,7 +563,7 @@ class Room {
     const c2 = this.cloud * this.cloud;
     for (let c = 0; c < 2; c++) {
       const y = c ? yr : yl;
-      const air = this.air[c].run(this.airPk[c].next(Math.random() * 2 - 1)) * c2 * 0.22;
+      const air = 0;
       const wet = this.mVerb.run((yl + yr) * (0.25 + 1.4 * c2), c);
       (c ? r : l)[i] += y + wet * 0.9 + air;
     }
@@ -600,10 +601,13 @@ class Room {
       if (t >= this.gNext[c]) { this.gT[c] = 0.1 + Math.random() * 0.9; this.gNext[c] = t + 5 + Math.random() * 8; }
       this.gust[c] += (this.gT[c] - this.gust[c]) * (1 / (3.5 * this.sr));
       const g = this.gust[c] * (0.85 + 0.15 * Math.sin(TWO_PI * 0.07 * t + c * 2));
-      if (upd) { this.wf[c].set(220 + 900 * g, 1.3, this.sr); this.wh[c].set((220 + 900 * g) * 2.6, 9, this.sr); }
+      if (upd) { this.wf[c].set(130 + 540 * g, 1.1, this.sr); this.wh[c].set((130 + 540 * g) * 2.2, 7, this.sr); }
       const w = Math.random() * 2 - 1;
       this.wBr[c] = (this.wBr[c] + 0.02 * w) / 1.02;
-      out[c] = (this.wf[c].run(w) * (0.15 + 0.85 * g) * 0.55 + this.wh[c].run(w) * g * g * 0.1 + this.wBr[c] * 1.2 * (0.3 + 0.7 * g));
+      const raw = this.wf[c].run(w) * (0.15 + 0.85 * g) * 0.5 + this.wh[c].run(w) * g * g * 0.03 + this.wBr[c] * 1.1 * (0.3 + 0.7 * g);
+      // muffled, as if outside the window: two gentle low-pass stages
+      const P = this.wLP; P[c] += (raw - P[c]) * this.wK; P[c + 2] += (P[c] - P[c + 2]) * this.wK;
+      out[c] = P[c + 2] * 0.8;
     }
     l[i] += out[0]; r[i] += out[1];
   }
@@ -612,7 +616,7 @@ class Room {
     if (switching) {
       if (this.gain < 2e-3 || !this.name) {
         this.name = this.next; this.reset();
-        this.at.vol = { Ocean: [0, 0, 1, 0, 0], Spa: [0, 0, 0.38, 0, 0] }[this.name] || [0, 0, 0, 0, 0];
+        this.at.vol = { Ocean: [0, 0, 0.7, 0, 0], Spa: [0, 0, 0.38, 0, 0] }[this.name] || [0, 0, 0, 0, 0];
         this.at.g = this.at.vol.slice();
       }
     }
@@ -622,7 +626,15 @@ class Room {
     if (this.tL.length < n) { this.tL = new Float32Array(n); this.tR = new Float32Array(n); }
     const l = this.tL, r = this.tR; l.fill(0, 0, n); r.fill(0, 0, n);
     const nm = this.name;
-    if (nm === 'Ocean') { this.at.render(n, l, r); this.t += n * this.dt; this.cnt += n; }
+    if (nm === 'Ocean') {
+      this.at.render(n, l, r); this.t += n * this.dt; this.cnt += n;
+      // darker, calmer waves: two gentle low-pass stages
+      const P = this.oLP, k = this.oK;
+      for (let i = 0; i < n; i++) {
+        P[0] += (l[i] - P[0]) * k; P[2] += (P[0] - P[2]) * k; l[i] = P[2] * 1.1;
+        P[1] += (r[i] - P[1]) * k; P[3] += (P[1] - P[3]) * k; r[i] = P[3] * 1.1;
+      }
+    }
     else {
       if (nm === 'Spa') this.at.render(n, l, r);
       const fn = nm === 'Sleep' ? this.sleep : nm === 'Spa' ? this.spa : nm === 'Rain' ? this.rain : nm === 'Meditation' ? this.meditation : nm === 'Sound Bath' ? this.soundBath : nm === 'Wind' ? this.wind : null;
