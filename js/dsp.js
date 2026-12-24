@@ -457,7 +457,7 @@ class Room {
       ({ f, a, ph: [Math.random(), Math.random()], br: Math.random() * 6, pan: [0.5, 0.35, 0.65, 0.3, 0.7][i] }));
     this.padLP = [0, 0, 0, 0]; this.padHP = [0, 0];
     // shooting stars: a faint run of soft high plucks every 30–90 s
-    this.stars = Array.from({ length: 6 }, () => new Nylon(sr)); this.starIdx = 0; this.starQ = []; this.starNext = 20 + Math.random() * 25;
+    this.stars = Array.from({ length: 6 }, () => new Nylon(sr)); this.starIdx = 0; this.starQ = []; this.starNext = 8 + Math.random() * 8;
     // Spa: guitar + river
     this.strings = Array.from({ length: 7 }, () => new Nylon(sr)); this.sNext = 1; this.sIdx = 0; this.step = 0; this.chord = 0; this.gtLP = [0, 0];
     // rain

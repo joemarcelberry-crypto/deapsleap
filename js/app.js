@@ -1,4 +1,5 @@
-import { Meter, drawScene, runScene, ROOM_SCENE } from './scenes.js';
+import { Meter, drawScene, runScene, ROOM_SCENE } from './scenes.js?v=20261224c';
+const BUILD = '20261224c';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -72,7 +73,7 @@ function initAudio() {
   A.ready = (async () => {
     unlockAudio();
     const ctx = A.ctx;
-    await ctx.audioWorklet.addModule('js/dsp.js');
+    await ctx.audioWorklet.addModule('js/dsp.js?v=' + BUILD);
     A.master = ctx.createGain(); A.master.gain.value = S.master;
     A.fade = ctx.createGain();
     A.analyser = ctx.createAnalyser(); A.analyser.fftSize = 1024;
