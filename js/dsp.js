@@ -452,8 +452,8 @@ class Room {
     this.at = new Atmos(sr); this.verb = new Verb(sr);
     // Sleep: thin pad, A sus2, barely moving
     // deep: A1, E2, A2, B2, E3
-    // atmospheric: mid and high, very little bass (A3 E4 A4 B4 E5)
-    this.pad = [[220, 0.22], [329.63, 0.42], [440, 0.4], [493.88, 0.28], [659.25, 0.18]].map(([f, a], i) =>
+    // between deep and airy: A2 E3 A3 B3 E4
+    this.pad = [[110, 0.26], [164.81, 0.42], [220, 0.4], [246.94, 0.28], [329.63, 0.2]].map(([f, a], i) =>
       ({ f, a, ph: [Math.random(), Math.random()], br: Math.random() * 6, pan: [0.5, 0.35, 0.65, 0.3, 0.7][i] }));
     this.padLP = [0, 0, 0, 0]; this.padHP = [0, 0];
     // shooting stars: a faint run of soft high plucks every 30–90 s
@@ -483,10 +483,10 @@ class Room {
       const s = (thin(v.ph[0]) + thin(v.ph[1])) * 0.5 * amp;
       L += s * (1 - v.pan); R += s * v.pan;
     }
-    // heavily filtered top (about 560 Hz, slowly breathing) and the low end trimmed away below ~170 Hz
-    const k = 1 - Math.exp(-TWO_PI * (560 + 50 * Math.sin(TWO_PI * 0.011 * t)) / this.sr), P = this.padLP, H = this.padHP;
+    // heavily filtered top (about 380 Hz, slowly breathing) and the lowest rumble trimmed below ~90 Hz
+    const k = 1 - Math.exp(-TWO_PI * (380 + 35 * Math.sin(TWO_PI * 0.011 * t)) / this.sr), P = this.padLP, H = this.padHP;
     P[0] += (L - P[0]) * k; P[1] += (R - P[1]) * k; P[2] += (P[0] - P[2]) * k; P[3] += (P[1] - P[3]) * k;
-    const kh = 0.022; H[0] += (P[2] - H[0]) * kh; H[1] += (P[3] - H[1]) * kh;
+    const kh = 0.0118; H[0] += (P[2] - H[0]) * kh; H[1] += (P[3] - H[1]) * kh;
     let yl = (P[2] - H[0]) * 1.05, yr = (P[3] - H[1]) * 1.05;
     // shooting star: 3–5 soft plucks falling through the key, drifting across the stereo field
     if (t >= this.starNext) {
