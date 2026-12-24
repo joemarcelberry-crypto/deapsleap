@@ -483,11 +483,11 @@ class Room {
       const s = (thin(v.ph[0]) + thin(v.ph[1])) * 0.5 * amp;
       L += s * (1 - v.pan); R += s * v.pan;
     }
-    // soft top (about 1.6 kHz, slowly breathing) and the low end trimmed away below ~170 Hz
-    const k = 1 - Math.exp(-TWO_PI * (1600 + 250 * Math.sin(TWO_PI * 0.011 * t)) / this.sr), P = this.padLP, H = this.padHP;
+    // heavily filtered top (about 560 Hz, slowly breathing) and the low end trimmed away below ~170 Hz
+    const k = 1 - Math.exp(-TWO_PI * (560 + 50 * Math.sin(TWO_PI * 0.011 * t)) / this.sr), P = this.padLP, H = this.padHP;
     P[0] += (L - P[0]) * k; P[1] += (R - P[1]) * k; P[2] += (P[0] - P[2]) * k; P[3] += (P[1] - P[3]) * k;
     const kh = 0.022; H[0] += (P[2] - H[0]) * kh; H[1] += (P[3] - H[1]) * kh;
-    let yl = (P[2] - H[0]) * 0.75, yr = (P[3] - H[1]) * 0.75;
+    let yl = (P[2] - H[0]) * 1.05, yr = (P[3] - H[1]) * 1.05;
     // shooting star: 3–5 soft plucks falling through the key, drifting across the stereo field
     if (t >= this.starNext) {
       const notes = [1318.51, 987.77, 880, 659.25, 493.88], count = 3 + Math.floor(Math.random() * 3), off = Math.floor(Math.random() * (6 - count));
