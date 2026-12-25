@@ -438,7 +438,7 @@ const GUITAR = [   // D major, two bars each: Dmaj9  Gmaj9  Bm11  Gmaj9  Dmaj9  
 ];
 const PATTERN = ['B', 1, 2, 3, 'B', 2, 4, 1];
 
-const PADG = 1.55, STARG = 7, STARWET = 1.3;
+const PADG = 1.55, STARG = 11, STARWET = 1.3;
 class Room {
   constructor(sr) {
     this.sr = sr; this.dt = 1 / sr; this.t = 0;
@@ -491,18 +491,23 @@ class Room {
     // slow swell in: about 9 seconds on a smooth curve
     const ATT = 9 * this.sr, sw = this.padAge >= ATT ? 1 : 0.5 - 0.5 * Math.cos(Math.PI * this.padAge++ / ATT);
     let yl = (P[2] - H[0]) * PADG * sw, yr = (P[3] - H[1]) * PADG * sw;
-    // shooting star: 3–5 soft plucks falling through the key, drifting across the stereo field
+    // shooting star: one soft, high note every 30–90 s that rings for 7–9 s and fades very slowly
     if (t >= this.starNext) {
-      const notes = [1318.51, 987.77, 880, 659.25, 493.88], count = 3 + Math.floor(Math.random() * 3), off = Math.floor(Math.random() * (6 - count));
-      const dir = Math.random() < 0.5 ? 1 : -1, gap = 0.13 + Math.random() * 0.08;
-      for (let q = 0; q < count; q++) this.starQ.push({ at: t + q * gap, f: notes[off + q], pan: 0.5 + dir * (q / (count - 1) - 0.5) * 0.8, vel: 0.05 + Math.random() * 0.03 });
+      const notes = [1318.51, 987.77, 880, 659.25, 493.88];
+      this.bell = { f: notes[Math.floor(Math.random() * notes.length)], ph: 0, ph2: 0, age: 0, dur: (7 + Math.random() * 2) * this.sr,
+        pan: 0.25 + Math.random() * 0.5, amp: 0.8 + Math.random() * 0.2 };
+      { const q = this.bell.f / 450; this.bell.amp *= (1 + q * q) * (1 + q * q) / 23.3; }   // even out the filter, so every note is equally faint
       this.starNext = t + 30 + Math.random() * 60;
     }
-    while (this.starQ.length && this.starQ[0].at <= t) {
-      const e = this.starQ.shift(), s = this.stars[this.starIdx++ % this.stars.length]; s.pluck(e.f, e.vel); s.pan = e.pan;
-    }
     let sl = 0, sr = 0;
-    for (const s of this.stars) if (s.on) { const y = s.tick(); sl += y * (1 - s.pan); sr += y * s.pan; }
+    const b = this.bell;
+    if (b && b.age < b.dur) {
+      const x = b.age / b.dur, att = Math.min(1, b.age / (0.02 * this.sr));
+      const env = att * (0.5 + 0.5 * Math.cos(Math.PI * x)) * (1 - 0.35 * x);   // long, slow fade to nothing
+      b.ph += b.f * this.dt; if (b.ph >= 1) b.ph -= 1; b.ph2 += b.f * 2.76 * this.dt; if (b.ph2 >= 1) b.ph2 -= 1;
+      const y = (sinT(b.ph) + 0.12 * sinT(b.ph2) * (1 - x)) * env * b.amp * 0.12;
+      sl = y * (1 - b.pan); sr = y * b.pan; b.age++;
+    }
     // bury the plucks: four low-pass stages around 450 Hz, so only a soft, round "boop" is left
     const S = this.starLP, ks = this.starK;
     S[0] += (sl - S[0]) * ks; S[2] += (S[0] - S[2]) * ks; S[4] += (S[2] - S[4]) * ks; S[6] += (S[4] - S[6]) * ks;
