@@ -438,7 +438,7 @@ const GUITAR = [   // D major, two bars each: Dmaj9  Gmaj9  Bm11  Gmaj9  Dmaj9  
 ];
 const PATTERN = ['B', 1, 2, 3, 'B', 2, 4, 1];
 
-const PADG = 1.55, STARG = 4.2, STARWET = 1.3;
+const PADG = 1.55, STARG = 2.0, STARWET = 1.3;
 class Room {
   constructor(sr) {
     this.sr = sr; this.dt = 1 / sr; this.t = 0;
