@@ -438,7 +438,7 @@ const GUITAR = [   // D major, two bars each: Dmaj9  Gmaj9  Bm11  Gmaj9  Dmaj9  
 ];
 const PATTERN = ['B', 1, 2, 3, 'B', 2, 4, 1];
 
-const PADG = 1.55, STARG = 2.0, STARWET = 1.3;
+const PADG = 1.55, STARG = 7, STARWET = 1.3;
 class Room {
   constructor(sr) {
     this.sr = sr; this.dt = 1 / sr; this.t = 0;
@@ -493,7 +493,7 @@ class Room {
     let yl = (P[2] - H[0]) * PADG * sw, yr = (P[3] - H[1]) * PADG * sw;
     // shooting star: 3–5 soft plucks falling through the key, drifting across the stereo field
     if (t >= this.starNext) {
-      const notes = [659.25, 493.88, 440, 329.63, 246.94], count = 3 + Math.floor(Math.random() * 3), off = Math.floor(Math.random() * (6 - count));
+      const notes = [1318.51, 987.77, 880, 659.25, 493.88], count = 3 + Math.floor(Math.random() * 3), off = Math.floor(Math.random() * (6 - count));
       const dir = Math.random() < 0.5 ? 1 : -1, gap = 0.13 + Math.random() * 0.08;
       for (let q = 0; q < count; q++) this.starQ.push({ at: t + q * gap, f: notes[off + q], pan: 0.5 + dir * (q / (count - 1) - 0.5) * 0.8, vel: 0.05 + Math.random() * 0.03 });
       this.starNext = t + 30 + Math.random() * 60;
